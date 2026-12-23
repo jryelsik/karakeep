@@ -12,6 +12,7 @@ import {
   zWhoAmIResponseSchema,
   zWrappedStatsResponseSchema,
 } from "@karakeep/shared/types/users";
+import { WRAPPED_YEAR } from "@karakeep/shared/wrapped";
 
 import {
   createAdminScopedProcedure,
@@ -81,8 +82,7 @@ export const usersAppRouter = router({
   bookmarkCounts: usersProcedure
     .output(zUserBookmarkCountsResponseSchema)
     .query(async ({ ctx }) => {
-      const user = await User.fromCtx(ctx);
-      return await user.getBookmarkCounts();
+      return await User.getBookmarkCounts(ctx);
     }),
   stats: usersProcedure
     .output(zUserStatsResponseSchema)
@@ -90,23 +90,21 @@ export const usersAppRouter = router({
       const user = await User.fromCtx(ctx);
       return await user.getStats();
     }),
-  wrapped: usersProcedure.output(zWrappedStatsResponseSchema).query(() => {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "This endpoint is currently disabled",
-    });
-  }),
-  hasWrapped: usersProcedure.output(z.boolean()).query(() => {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "This endpoint is currently disabled",
-    });
+  wrapped: usersProcedure
+    .output(zWrappedStatsResponseSchema)
+    .query(async ({ ctx }) => {
+      const user = await User.fromCtx(ctx);
+      return await user.getWrappedStats(WRAPPED_YEAR);
+    }),
+  hasWrapped: usersProcedure.output(z.boolean()).query(async ({ ctx }) => {
+    const user = await User.fromCtx(ctx);
+    return await user.hasWrapped();
   }),
   settings: usersProcedure
     .output(zUserSettingsSchema)
     .query(async ({ ctx }) => {
       const user = await User.fromCtx(ctx);
-      return await user.getSettings();
+      return user.getSettings();
     }),
   updateSettings: usersProcedure
     .input(zUpdateUserSettingsSchema)

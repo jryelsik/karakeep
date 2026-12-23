@@ -27,6 +27,9 @@ Karakeep comes with a Model Context Protocol server that can allow LLMs (like cl
 - Listing the bookmarks attached to a tag (`get-tag-bookmarks`)
 - Attaching and detaching tags on bookmarks (`attach-tag-to-bookmark`, `detach-tag-from-bookmark`)
 
+**Feedback**
+- Reporting a problem or sending feedback to the server administrator (`submit-feedback`) — requires problem reports to be enabled on the server
+
 
 ## Usage with Claude Desktop
 
@@ -68,6 +71,15 @@ From Docker:
   }
 }
 ```
+
+## Remote MCP Server
+
+Karakeep can also serve MCP itself, at `/mcp`. Instead of running the MCP server and configuring an API key, users add its URL to their MCP client (e.g. Claude, Cursor, Codex) and sign in with their Karakeep account.
+
+1. Set `MCP_SERVER_ENABLED=true` on the Karakeep server. `NEXTAUTH_URL` must be the address users reach Karakeep at, and must use HTTPS (except on localhost).
+2. Add `https://<YOUR_SERVER_ADDR>/mcp` as a remote MCP server in your MCP client. It will send you to Karakeep to sign in and approve its access.
+
+MCP clients only get access to bookmarks, lists, tags, highlights and assets, and can't manage your account or API keys. You can disconnect them at any time under Settings > Connected apps.
 
 # Usage with Codex Desktop
 

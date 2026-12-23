@@ -7,6 +7,7 @@ import {
   bookmarkCards,
   bookmarkEditor,
   createWebTestUser,
+  goto,
   it,
   reload,
   signIn,
@@ -68,6 +69,14 @@ it(
     await expect(cards).toHaveCount(1);
   },
 );
+
+it("redirects the old home URL to the dashboard", async ({ page }) => {
+  const bookmark = await seedBookmark(page);
+  // Saved links and older browser extensions still open /dashboard/bookmarks.
+  await goto(page, "/dashboard/bookmarks");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(bookmark).toHaveCount(1);
+});
 
 it("favorites a bookmark and shows it in Favorites", async ({ page }) => {
   const bookmark = await seedBookmark(page);

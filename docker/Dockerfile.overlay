@@ -1,13 +1,12 @@
 ################# Base Builder ##############
-FROM node:24-slim AS web_builder
+FROM node:26-slim AS web_builder
 
 WORKDIR /app
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-# Keep Corepack current enough to verify modern pnpm release signatures.
-# Pinned so the build doesn't pick up whatever corepack was published last.
-RUN npm install -g corepack@0.36.0 && corepack enable pnpm
+# pnpm switches itself to the version pinned in package.json's packageManager.
+RUN npm install -g pnpm@11
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
@@ -18,7 +17,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy package files for dependency installation
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
 COPY apps/cli/package.json ./apps/cli/
 COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/web/package.json ./apps/web/

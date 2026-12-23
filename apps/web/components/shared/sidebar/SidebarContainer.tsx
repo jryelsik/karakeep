@@ -1,6 +1,6 @@
 "use client";
 
-import { useSidebarCollapsed } from "@/lib/userLocalSettings/bookmarksLayout";
+import { useSidebarCollapsed } from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { cn } from "@/lib/utils";
 
 export default function SidebarContainer({

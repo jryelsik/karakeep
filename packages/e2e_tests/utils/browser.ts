@@ -85,7 +85,7 @@ export async function signIn(page: Page, email: string, password = "test1234") {
   // dashboard. While other test files are hashing passwords for their users,
   // this can take well over the default 5s expect timeout.
   await expect(page).toHaveURL(/\/dashboard\/favourites$/, { timeout: 30000 });
-  await goto(page, "/dashboard/bookmarks");
+  await goto(page, "/dashboard");
 }
 
 // The bookmark cards on screen. Hidden card elements can still be in the DOM,
@@ -129,8 +129,9 @@ export async function waitForTaggingToFinish(
   );
 }
 
-export async function createWebTestUser() {
-  const trpc = getTrpcClient(await createTestUser());
+export async function createWebTestUser(port?: number) {
+  const portStr = port !== undefined ? port.toString() : undefined;
+  const trpc = getTrpcClient(await createTestUser(undefined, portStr), portStr);
   const { email } = await trpc.users.whoami.query();
   if (!email) {
     throw new Error("The test user must have an email address");

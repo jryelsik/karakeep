@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
-import { useSidebarCollapsed } from "@/lib/userLocalSettings/bookmarksLayout";
+import { useSidebarCollapsed } from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { z } from "zod";

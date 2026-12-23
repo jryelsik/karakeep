@@ -17,7 +17,7 @@ import {
 } from "@/lib/bookmark-drag";
 import { useTranslation } from "@/lib/i18n/client";
 import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
-import { useSidebarCollapsed } from "@/lib/userLocalSettings/bookmarksLayout";
+import { useSidebarCollapsed } from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { cn } from "@/lib/utils";
 import { MoreHorizontal, Plus } from "lucide-react";
 
@@ -384,6 +384,7 @@ export default function AllLists({
         groupPrefix="root:owner"
         filter={(node) => node.item.userRole === "owner"}
         isOpenFunc={isNodeOpen}
+        persistOpenState
         render={({
           node,
           level,
@@ -441,6 +442,7 @@ export default function AllLists({
               filter={(node) => node.item.userRole !== "owner"}
               isOpenFunc={isNodeOpen}
               indentOffset={1}
+              persistOpenState
               render={({
                 node,
                 level,

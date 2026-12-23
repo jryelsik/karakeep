@@ -12,6 +12,8 @@ import { instrumentDatabase } from "./instrumentation";
 import * as schema from "./schema";
 import { openSqliteDatabase } from "./sqlite";
 
+import type { DB } from "./types";
+
 const ENSURE_CUSTOM_ORDERS_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS user_custom_orders (
   userId TEXT PRIMARY KEY NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -20,19 +22,29 @@ CREATE TABLE IF NOT EXISTS user_custom_orders (
 );
 `;
 
-const sqlite = openSqliteDatabase(dbConfig.dbCredentials.url, {
-  readOnly: serverConfig.degradedMode,
-  walMode: serverConfig.database.walMode,
-});
-
-if (!serverConfig.degradedMode) {
-  sqlite.exec(ENSURE_CUSTOM_ORDERS_TABLE_SQL);
+function openDb() {
+  const sqlite = openSqliteDatabase(dbConfig.dbCredentials.url, {
+    readOnly: serverConfig.degradedMode,
+    walMode: serverConfig.database.walMode,
+    cacheSizeMb: serverConfig.database.cacheSizeMb,
+  });
+  if (!serverConfig.degradedMode) {
+    sqlite.exec(ENSURE_CUSTOM_ORDERS_TABLE_SQL);
+  }
+  if (serverConfig.tracing.enabled) {
+    instrumentDatabase(sqlite);
+  }
+  return sqlite;
 }
 
-instrumentDatabase(sqlite);
+// Next.js loads this module once for the pages and once for the API route
+// handlers, which would open two connections, each with its own page cache.
+// Share one connection per process through globalThis instead.
+const globalForDb = globalThis as { __karakeepSqlite?: Database.Database };
+const sqlite = (globalForDb.__karakeepSqlite ??= openDb());
 
-export const db = drizzle(sqlite, { schema });
-export type DB = typeof db;
+export const db: DB = drizzle(sqlite, { schema });
+export type { DB };
 
 export function getInMemoryDB(runMigrations: boolean) {
   const mem = new Database(":memory:");

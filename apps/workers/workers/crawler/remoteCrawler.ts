@@ -9,15 +9,11 @@ import type { MultipartPart } from "@remix-run/multipart-parser";
 import serverConfig from "@karakeep/shared/config";
 import logger from "@karakeep/shared/logger";
 
-import type {
-  CrawlContext,
-  CrawlPageResult,
-  Crawler,
-  FetchedPage,
-} from "./common";
+import type { CrawlContext, CrawlPageResult, Crawler } from "./common";
 import type { SandboxEndpoint } from "../sandbox/client";
 import { readJsonPart, readParts, unexpectedPart } from "../sandbox/protocol";
 import { bodyStream, postToSandbox } from "../sandbox/client";
+import { isDataUriTooLarge, readBanner } from "./banner";
 
 /** POSTs the request to the remote sandbox. Throws on an error status. */
 async function request(
@@ -110,32 +106,40 @@ export const remoteCrawler: Crawler = {
 
   fetchPage: async (ctx, opts) => {
     const { precrawledHtml, ...params } = opts;
-    let page: CrawlPageResult | undefined;
-    let parsed: FetchedPage["parsed"] | undefined;
-    for await (const part of readParts(
+    const parts = readParts(
       await request("fetch-page", ctx, params, { html: precrawledHtml }),
-    )) {
-      if (part.name === "page") {
-        page = {
-          htmlContent: precrawledHtml ?? "",
-          screenshot: undefined,
-          pdf: undefined,
-          ...readJsonPart(part, "page"),
-        };
-      } else if (!page) {
-        throw unexpectedPart(part);
-      } else if (part.name === "html") {
-        page.htmlContent = Buffer.from(part.bytes).toString("utf8");
+    );
+    const page: CrawlPageResult = {
+      htmlContent: precrawledHtml ?? "",
+      screenshot: undefined,
+      pdf: undefined,
+      ...readJsonPart(await nextPart(parts), "page"),
+    };
+    // The captures (html, screenshot, pdf) follow, up to "capturesEnd".
+    for (;;) {
+      const part = await nextPart(parts);
+      if (part.name === "html") {
+        page.htmlContent = Buffer.concat(part.content).toString("utf8");
       } else if (part.name === "screenshot" || part.name === "pdf") {
-        page[part.name] = Buffer.from(part.bytes);
+        page[part.name] = Buffer.concat(part.content);
+      } else if (part.name === "capturesEnd" || part.name === "parsed") {
+        // A sandbox older than "capturesEnd" sends "parsed" straight away.
+        const parsed = (async () => {
+          const last = part.name === "parsed" ? part : await nextPart(parts);
+          const result = readJsonPart(last, "parsed");
+          const end = await parts.next();
+          if (!end.done) {
+            throw unexpectedPart(end.value);
+          }
+          return result;
+        })();
+        // The caller sees the failure when it awaits parsed.
+        parsed.catch(() => undefined);
+        return { ...page, parsed };
       } else {
-        parsed = readJsonPart(part, "parsed");
+        throw unexpectedPart(part);
       }
     }
-    if (!page || parsed === undefined) {
-      throw new Error("The remote sandbox's response was incomplete");
-    }
-    return { ...page, parsed };
   },
 
   fetchAsset: async (ctx, url, fileType) => {
@@ -143,6 +147,22 @@ export const remoteCrawler: Crawler = {
     return {
       contentType: response.headers.get("content-type") ?? "",
       body: bodyStream(response),
+    };
+  },
+
+  fetchBanner: async (ctx, url) => {
+    // Don't ship a data URI to the sandbox only for it to be rejected there.
+    if (url.startsWith("data:") && isDataUriTooLarge(ctx, url)) {
+      return null;
+    }
+    const response = await request("fetch-banner", ctx, { url });
+    if (response.status === 204) {
+      return null;
+    }
+    return {
+      // The sandbox's MAX_ASSET_SIZE_MB can be higher than the worker's.
+      image: await readBanner(ctx, bodyStream(response)),
+      contentType: response.headers.get("content-type") ?? "",
     };
   },
 

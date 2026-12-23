@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSidebarCollapsed } from "@/lib/userLocalSettings/bookmarksLayout";
+import { useSidebarCollapsed } from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { cn } from "@/lib/utils";
 
 export default function SidebarItem({
@@ -68,7 +68,7 @@ export default function SidebarItem({
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
     >
-      <div className="flex flex-1 items-center">
+      <div className="flex min-w-0 flex-1 items-center">
         {!collapsed && collapseButton}
         <Link
           href={path}
@@ -76,13 +76,17 @@ export default function SidebarItem({
           draggable={draggable ? false : undefined}
           onClick={onLinkClick}
           className={cn(
-            "flex flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
+            "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
             linkClassName,
             collapsed && "justify-center px-2 py-2",
           )}
         >
           {logo}
-          {!collapsed && <span className="line-clamp-1 break-all">{name}</span>}
+          {!collapsed && (
+            <span title={name} className="min-w-0 truncate">
+              {name}
+            </span>
+          )}
         </Link>
       </div>
       {!collapsed && right}

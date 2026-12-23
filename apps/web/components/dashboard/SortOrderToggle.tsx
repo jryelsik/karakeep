@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useOptimistic, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,8 +18,13 @@ import { useBookmarkSearchState } from "@/lib/hooks/bookmark-search";
 import { useTranslation } from "@/lib/i18n/client";
 import { useInSearchPageStore } from "@/lib/store/useInSearchPageStore";
 import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
-import { useBookmarkLayout } from "@/lib/userLocalSettings/bookmarksLayout";
+import {
+  useBookmarkLayout,
+  useUserLocalSettings,
+} from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { Check, Grip, ListFilter, SortAsc, SortDesc } from "lucide-react";
+
+import type { ZSortOrder } from "@karakeep/shared/types/bookmarks";
 
 export default function SortOrderToggle() {
   const { t } = useTranslation();
@@ -28,19 +33,39 @@ export default function SortOrderToggle() {
   const layout = useBookmarkLayout();
   const isCompactGrid = layout === "compact-grid";
 
-  const { sortOrder: currentSort, setSortOrder } = useSortOrderStore();
+  // Outside search, asc/desc is the persisted user local setting. Updating it
+  // re-renders the page on the server, which refetches the bookmarks in the
+  // new order. "custom" is kept in the client store for compact-grid drag order.
+  const { settings, updateSettings } = useUserLocalSettings();
+  const [optimisticSavedSortOrder, setOptimisticSavedSortOrder] = useOptimistic(
+    settings.sortOrder,
+  );
+  const [, startTransition] = useTransition();
 
-  // also see related on page enter sortOrder.relevance init
-  // in apps/web/app/dashboard/search/page.tsx
-  useEffect(() => {
-    if (!isInSearchPage && currentSort === "relevance") {
-      // reset to default sort order
-      setSortOrder("desc");
+  const { sortOrder: storeSortOrder, setSortOrder } = useSortOrderStore();
+
+  const currentSort = isInSearchPage
+    ? storeSortOrder
+    : isCompactGrid && storeSortOrder === "custom"
+      ? "custom"
+      : optimisticSavedSortOrder;
+
+  const handleSortOrderChange = (nextSortOrder: ZSortOrder) => {
+    if (isInSearchPage) {
+      setSortOrder(nextSortOrder);
+      return;
     }
-    if (!isCompactGrid && currentSort === "custom") {
-      setSortOrder("desc");
+    if (nextSortOrder === "relevance") {
+      return;
     }
-  }, [isInSearchPage, isCompactGrid, currentSort, setSortOrder]);
+    if (storeSortOrder === "custom") {
+      setSortOrder(nextSortOrder);
+    }
+    startTransition(() => {
+      setOptimisticSavedSortOrder(nextSortOrder);
+      updateSettings({ sortOrder: nextSortOrder });
+    });
+  };
 
   if (isInSearchPage && effectiveSearchMode !== "fts") {
     return null;
@@ -77,7 +102,7 @@ export default function SortOrderToggle() {
         {isInSearchPage && (
           <DropdownMenuItem
             className="cursor-pointer justify-between"
-            onClick={() => setSortOrder("relevance")}
+            onClick={() => handleSortOrderChange("relevance")}
           >
             <div className="flex items-center">
               <ListFilter size={16} className="mr-2" />
@@ -88,7 +113,7 @@ export default function SortOrderToggle() {
         )}
         <DropdownMenuItem
           className="cursor-pointer justify-between"
-          onClick={() => setSortOrder("desc")}
+          onClick={() => handleSortOrderChange("desc")}
         >
           <div className="flex items-center">
             <SortDesc size={16} className="mr-2" />
@@ -98,7 +123,7 @@ export default function SortOrderToggle() {
         </DropdownMenuItem>
         <DropdownMenuItem
           className="cursor-pointer justify-between"
-          onClick={() => setSortOrder("asc")}
+          onClick={() => handleSortOrderChange("asc")}
         >
           <div className="flex items-center">
             <SortAsc size={16} className="mr-2" />
