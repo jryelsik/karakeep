@@ -42,6 +42,42 @@ function sortListNodes(
   });
 }
 
+const OPEN_LISTS_STORAGE_KEY = "karakeep-open-lists";
+
+function readOpenListIdsFromStorage(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const stored = localStorage.getItem(OPEN_LISTS_STORAGE_KEY);
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((id): id is string => typeof id === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeOpenListIdsToStorage(ids: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(OPEN_LISTS_STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // storage full or unavailable -> fall back to session-only behavior.
+  }
+}
+
+function collectSubtreeIds(node: ZBookmarkListTreeNode): string[] {
+  return node.children.flatMap((l) => [l.item.id, ...collectSubtreeIds(l)]);
+}
+
+function hasStoredOpenDescendant(
+  node: ZBookmarkListTreeNode,
+  ids: Set<string>,
+): boolean {
+  return node.children.some(
+    (l) => ids.has(l.item.id) || hasStoredOpenDescendant(l, ids),
+  );
+}
+
 function ListItem({
   node,
   render,
@@ -53,6 +89,7 @@ function ListItem({
   groupKey,
   siblingIds,
   customListOrders,
+  persistOpenState,
 }: {
   node: ZBookmarkListTreeNode;
   render: RenderFunc;
@@ -60,6 +97,7 @@ function ListItem({
   listStats?: Map<string, number>;
   level: number;
   indentOffset: number;
+  persistOpenState: boolean;
   className?: string;
   groupKey: string;
   siblingIds: string[];
@@ -75,17 +113,17 @@ function ListItem({
     }
     return node.children.some((l) => isAnyChildOpen(l, isOpenFunc));
   };
+
+  // Initial render must match the server (which can't read localStorage),
+  // so stored opens are applied in the effect below, after hydration.
   const [open, setOpen] = useState(false);
   const skipNextAutoOpenRef = useRef(false);
 
-  useEffect(() => {
-    if (skipNextAutoOpenRef.current) {
-      skipNextAutoOpenRef.current = false;
-      return;
-    }
-    setOpen((curr) => curr || isAnyChildOpen(node, isOpenFunc));
-  }, [node, isOpenFunc]);
-
+  // clicks persist (storage), route derivations dont: the effect below
+  // may open rows for the current route without writing anything.
+  // folding a row also forgets its subtree: a stored-open descendant
+  // would otherwise force this row back open on the next load,
+  // against the explicit fold.
   const handleOpenChange = (
     nextOpen: boolean,
     options?: { fromLinkClick?: boolean },
@@ -94,7 +132,36 @@ function ListItem({
       skipNextAutoOpenRef.current = true;
     }
     setOpen(nextOpen);
+    if (!persistOpenState) return;
+    const ids = readOpenListIdsFromStorage();
+    if (nextOpen) {
+      ids.add(node.item.id);
+    } else {
+      ids.delete(node.item.id);
+      for (const id of collectSubtreeIds(node)) {
+        ids.delete(id);
+      }
+    }
+    writeOpenListIdsToStorage(ids);
   };
+  useEffect(() => {
+    if (skipNextAutoOpenRef.current) {
+      skipNextAutoOpenRef.current = false;
+      return;
+    }
+    const ids = persistOpenState
+      ? readOpenListIdsFromStorage()
+      : new Set<string>();
+    setOpen(
+      (curr) =>
+        curr ||
+        ids.has(node.item.id) ||
+        // a stored-open descendant implies its ancestors were open too:
+        // reopening them rebuilds the tree exactly as the user left it.
+        hasStoredOpenDescendant(node, ids) ||
+        isAnyChildOpen(node, isOpenFunc),
+    );
+  }, [node, isOpenFunc, persistOpenState]);
 
   const childGroupKey = `parent:${node.item.id}`;
   const sortedChildren = sortListNodes(
@@ -127,6 +194,7 @@ function ListItem({
             render={render}
             level={level + 1}
             indentOffset={indentOffset}
+            persistOpenState={persistOpenState}
             listStats={listStats}
             className={className}
             groupKey={childGroupKey}
@@ -148,6 +216,7 @@ export function CollapsibleBookmarkLists({
   filter,
   indentOffset = 0,
   groupPrefix = "root",
+  persistOpenState = false,
 }: {
   initialData?: ZBookmarkList[];
   listsData?: {
@@ -162,6 +231,8 @@ export function CollapsibleBookmarkLists({
   filter?: (node: ZBookmarkListTreeNode) => boolean;
   indentOffset?: number;
   groupPrefix?: string;
+  /** Remember which lists the user unfolded across page loads. */
+  persistOpenState?: boolean;
 }) {
   const api = useTRPC();
   const customListOrders = useSortOrderStore((state) => state.customListOrders);
@@ -199,6 +270,7 @@ export function CollapsibleBookmarkLists({
           render={render}
           level={0}
           indentOffset={indentOffset}
+          persistOpenState={persistOpenState}
           className={className}
           listStats={listStats?.stats}
           isOpenFunc={isOpenFunc ?? (() => false)}

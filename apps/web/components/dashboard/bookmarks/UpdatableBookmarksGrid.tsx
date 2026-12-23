@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import UploadDropzone from "@/components/dashboard/UploadDropzone";
 import { useNewItemTargetStore } from "@/lib/store/useNewItemTargetStore";
-import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
-import { useBookmarkDisplaySettings } from "@/lib/userLocalSettings/bookmarksLayout";
+import {
+  useBookmarkDisplaySettings,
+  useSortOrder,
+} from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import type {
@@ -21,18 +23,14 @@ export default function UpdatableBookmarksGrid({
   bookmarks: initialBookmarks,
   showEditorCard = false,
 }: {
-  query: Omit<ZGetBookmarksRequest, "sortOrder" | "includeContent">; // Sort order is handled by the store
+  query: Omit<ZGetBookmarksRequest, "sortOrder" | "includeContent">; // Sort order comes from user local settings
   bookmarks: ZGetBookmarksResponse;
   showEditorCard?: boolean;
   itemsPerPage?: number;
 }) {
   const api = useTRPC();
   const { showNewItemCard } = useBookmarkDisplaySettings();
-  let sortOrder = useSortOrderStore((state) => state.sortOrder);
-  if (sortOrder === "relevance" || sortOrder === "custom") {
-    // Relevance is not supported in the `getBookmarks` endpoint.
-    sortOrder = "desc";
-  }
+  const sortOrder = useSortOrder();
 
   const finalQuery = useMemo(
     () => ({ ...query, sortOrder, includeContent: false }),
@@ -51,24 +49,31 @@ export default function UpdatableBookmarksGrid({
     return () => clearNewItemTarget(finalQuery);
   }, [showEditorCard, finalQuery, setNewItemTarget, clearNewItemTarget]);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
       api.bookmarks.getBookmarks.infiniteQueryOptions(
         { ...finalQuery, useCursorV2: true },
         {
-          initialData:
-            sortOrder === "desc"
-              ? () => ({
-                  pages: [initialBookmarks],
-                  pageParams: [query.cursor ?? null],
-                })
-              : undefined,
+          initialData: () => ({
+            pages: [initialBookmarks],
+            pageParams: [query.cursor ?? null],
+          }),
           initialCursor: null,
           getNextPageParam: (lastPage) => lastPage.nextCursor,
           refetchOnMount: true,
         },
       ),
     );
+
+  // The server rendered the first page in this order already.
+  const renderedSortOrder = useRef(sortOrder);
+  useEffect(() => {
+    if (renderedSortOrder.current === sortOrder) {
+      return;
+    }
+    renderedSortOrder.current = sortOrder;
+    refetch();
+  }, [sortOrder, refetch]);
 
   const pages = data?.pages ?? [initialBookmarks];
 

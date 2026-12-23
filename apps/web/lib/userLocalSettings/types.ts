@@ -39,6 +39,7 @@ export const zUserLocalSettings = z.object({
   showListHeader: z.boolean().optional().default(true),
   imageFit: z.enum(["cover", "contain"]).optional().default("cover"),
   sidebarCollapsed: z.boolean().optional().default(false),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 export type UserLocalSettings = z.infer<typeof zUserLocalSettings>;
@@ -47,7 +48,7 @@ export function parseUserLocalSettings(str: string | undefined) {
   try {
     return zUserLocalSettings.parse(JSON.parse(str ?? "{}"));
   } catch {
-    return undefined;
+    return defaultUserLocalSettings();
   }
 }
 

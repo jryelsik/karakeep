@@ -14,7 +14,10 @@
 
 Karakeep (previously Hoarder) is a self-hostable bookmark-everything app with a touch of AI for the data hoarders out there.
 
-![homepage screenshot](https://github.com/karakeep-app/karakeep/blob/main/screenshots/homepage.png?raw=true)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/static/img/screenshots/homepage-dark.png" />
+  <img alt="Karakeep dashboard with saved links, tags, and lists" src="./screenshots/homepage.png" />
+</picture>
 
 ## Features
 
@@ -55,9 +58,13 @@ Karakeep (previously Hoarder) is a self-hostable bookmark-everything app with a 
 
 You can access the demo at [https://try.karakeep.com](https://try.karakeep.com). Login with the following creds:
 
+email:
 ```
-email: demo@karakeep.app
-password: demodemo
+demo@karakeep.app
+```
+password:
+```
+demodemo
 ```
 
 The demo is seeded with some content, but it's in read-only mode to prevent abuse.

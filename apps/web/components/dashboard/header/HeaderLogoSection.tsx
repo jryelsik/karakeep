@@ -1,21 +1,20 @@
 "use client";
 
-import { useTransition } from "react";
 import Link from "next/link";
 import KarakeepLogo from "@/components/KarakeepIcon";
 import { Button } from "@/components/ui/button";
 import {
   useIsSidebarCollapsible,
   useSidebarCollapsed,
-} from "@/lib/userLocalSettings/bookmarksLayout";
-import { updateSidebarCollapsed } from "@/lib/userLocalSettings/userLocalSettings";
+  useUserLocalSettings,
+} from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import { cn } from "@/lib/utils";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 export default function HeaderLogoSection() {
   const isCollapsible = useIsSidebarCollapsible();
   const collapsed = useSidebarCollapsed();
-  const [, startTransition] = useTransition();
+  const { updateSettings } = useUserLocalSettings();
 
   return (
     <div
@@ -35,9 +34,7 @@ export default function HeaderLogoSection() {
           variant="ghost"
           size="icon"
           className="size-8 text-muted-foreground hover:text-foreground"
-          onClick={() =>
-            startTransition(() => updateSidebarCollapsed(!collapsed))
-          }
+          onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >

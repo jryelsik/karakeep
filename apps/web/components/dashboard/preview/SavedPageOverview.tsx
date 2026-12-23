@@ -10,13 +10,10 @@ import {
   getBookmarkLinkImageUrl,
   getFallbackFaviconUrl,
 } from "@karakeep/shared/utils/bookmarkUtils";
+import { getDisplayDomain } from "@karakeep/shared/utils/url";
 
 export function hostname(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
+  return getDisplayDomain(url);
 }
 
 /**

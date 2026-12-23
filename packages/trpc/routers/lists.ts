@@ -19,7 +19,7 @@ import {
 } from "../index";
 import { ListInvitation } from "../models/listInvitations";
 import { List, SmartList } from "../models/lists";
-import { ensureBookmarkOwnership } from "./bookmarks";
+import { ensureBookmarkOwnership } from "../middlewares/bookmarkAuth";
 
 const listsProcedure = createScopedAuthedProcedure("lists");
 
@@ -195,8 +195,7 @@ export const listsAppRouter = router({
       }),
     )
     .query(async ({ ctx }) => {
-      const lists = await List.getAll(ctx);
-      return { stats: await List.getSizes(ctx, lists) };
+      return { stats: await List.getAllSizes(ctx) };
     }),
   previewSmartQuery: listsProcedure
     .input(z.object({ query: z.string().min(1) }))

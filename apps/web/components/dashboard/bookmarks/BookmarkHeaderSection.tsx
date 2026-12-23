@@ -1,7 +1,7 @@
 "use client";
 
 import { Separator } from "@/components/ui/separator";
-import { useBookmarkDisplaySettings } from "@/lib/userLocalSettings/bookmarksLayout";
+import { useBookmarkDisplaySettings } from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 
 export default function BookmarkHeaderSection({
   header,

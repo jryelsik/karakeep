@@ -2,17 +2,28 @@ import Database from "better-sqlite3";
 import { ExtractTablesWithRelations } from "drizzle-orm";
 import { SQLiteTransaction } from "drizzle-orm/sqlite-core";
 
-import * as schema from "./schema";
+import type { FullSchema } from "./types";
 
 export { db } from "./drizzle";
-export type { DB } from "./drizzle";
+export type { DB } from "./types";
 export * as schema from "./schema";
-export { SqliteError } from "better-sqlite3";
+export {
+  aliasTable,
+  ciContains,
+  ciLike,
+  ciNotContains,
+  getDbDialect,
+  isUniqueConstraintError,
+  sqlByteLength,
+  sqlFalse,
+  sqlInstr,
+} from "./helpers";
+export type { DbDialect } from "./helpers";
 
 // This is exported here to avoid leaking better-sqlite types outside of this package.
 export type KarakeepDBTransaction = SQLiteTransaction<
   "sync",
   Database.RunResult,
-  typeof schema,
-  ExtractTablesWithRelations<typeof schema>
+  FullSchema,
+  ExtractTablesWithRelations<FullSchema>
 >;

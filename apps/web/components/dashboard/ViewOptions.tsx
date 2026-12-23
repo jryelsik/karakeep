@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  createElement,
-  useEffect,
-  useOptimistic,
-  useState,
-  useTransition,
-} from "react";
+import type { BookmarksLayoutTypes } from "@/lib/userLocalSettings/types";
+import { createElement, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,28 +23,13 @@ import {
 } from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/client";
 import {
-  useBookmarkDisplaySettings,
-  useBookmarkLayout,
-  useCompactGridColumns,
-  useCompactGridIconSize,
-  useGridColumns,
-} from "@/lib/userLocalSettings/bookmarksLayout";
-import {
   COMPACT_GRID_COLUMN_STEPS,
   COMPACT_GRID_ICON_SIZES,
 } from "@/lib/userLocalSettings/types";
 import {
-  updateBookmarksLayout,
-  updateCompactGridColumns,
-  updateCompactGridIconSize,
-  updateGridColumns,
-  updateImageFit,
-  updateShowListHeader,
-  updateShowNewItemCard,
-  updateShowNotes,
-  updateShowTags,
-  updateShowTitle,
-} from "@/lib/userLocalSettings/userLocalSettings";
+  useBookmarkLayout,
+  useUserLocalSettings,
+} from "@/lib/userLocalSettings/UserLocalSettingsProvider";
 import {
   Check,
   Grip,
@@ -67,9 +47,7 @@ import {
   Tag,
 } from "lucide-react";
 
-type LayoutType = "masonry" | "grid" | "list" | "compact" | "compact-grid";
-
-const iconMap: Record<LayoutType, LucideIcon> = {
+const iconMap: Record<BookmarksLayoutTypes, LucideIcon> = {
   masonry: LayoutDashboard,
   grid: LayoutGrid,
   list: LayoutList,
@@ -81,119 +59,39 @@ export default function ViewOptions() {
   const { t } = useTranslation();
   const pathname = usePathname();
   const layout = useBookmarkLayout();
-  const gridColumns = useGridColumns();
-  const compactGridColumns = useCompactGridColumns();
-  const compactGridIconSize = useCompactGridIconSize();
-  const actualDisplaySettings = useBookmarkDisplaySettings();
-  const [tempColumns, setTempColumns] = useState(gridColumns);
-  const [tempCompactStepIndex, setTempCompactStepIndex] = useState(() => {
+  const { settings, updateSettings } = useUserLocalSettings();
+  const { gridColumns, compactGridColumns, compactGridIconSize, imageFit } =
+    settings;
+  const [tempColumns, setTempColumns] = useState<number | null>(null);
+  const [tempCompactStepIndex, setTempCompactStepIndex] = useState<
+    number | null
+  >(null);
+  const [tempIconSizeIndex, setTempIconSizeIndex] = useState<number | null>(
+    null,
+  );
+  const compactStepIdx = (() => {
     const idx = COMPACT_GRID_COLUMN_STEPS.indexOf(
       compactGridColumns as (typeof COMPACT_GRID_COLUMN_STEPS)[number],
     );
     return idx >= 0 ? idx : 5;
-  });
-  const [tempIconSizeIndex, setTempIconSizeIndex] = useState(() => {
+  })();
+  const iconSizeIdx = (() => {
     const idx = COMPACT_GRID_ICON_SIZES.indexOf(compactGridIconSize);
     return idx >= 0 ? idx : 1;
-  });
-  const [, startTransition] = useTransition();
-
-  // Optimistic state for all toggles
-  const [optimisticDisplaySettings, setOptimisticDisplaySettings] =
-    useOptimistic(actualDisplaySettings);
-
-  const [optimisticLayout, setOptimisticLayout] = useOptimistic(layout);
-
-  const [optimisticImageFit, setOptimisticImageFit] = useOptimistic(
-    actualDisplaySettings.imageFit,
-  );
-
-  const isCompactGrid = optimisticLayout === "compact-grid";
+  })();
+  const isCompactGrid = layout === "compact-grid";
   const showColumnSlider =
-    optimisticLayout === "grid" ||
-    optimisticLayout === "masonry" ||
-    isCompactGrid;
+    layout === "grid" || layout === "masonry" || isCompactGrid;
 
-  // Update temp value when actual value changes
-  useEffect(() => {
-    setTempColumns(gridColumns);
-  }, [gridColumns]);
-
-  useEffect(() => {
-    const idx = COMPACT_GRID_COLUMN_STEPS.indexOf(
-      compactGridColumns as (typeof COMPACT_GRID_COLUMN_STEPS)[number],
-    );
-    setTempCompactStepIndex(idx >= 0 ? idx : 5);
-  }, [compactGridColumns]);
-
-  useEffect(() => {
-    const idx = COMPACT_GRID_ICON_SIZES.indexOf(compactGridIconSize);
-    setTempIconSizeIndex(idx >= 0 ? idx : 1);
-  }, [compactGridIconSize]);
-
-  // Handlers with optimistic updates
-  const handleLayoutChange = (newLayout: LayoutType) => {
-    startTransition(async () => {
-      setOptimisticLayout(newLayout);
-      await updateBookmarksLayout(newLayout, pathname);
-    });
-  };
-
-  const handleShowNotesChange = (checked: boolean) => {
-    startTransition(async () => {
-      setOptimisticDisplaySettings({
-        ...optimisticDisplaySettings,
-        showNotes: checked,
+  const handleLayoutChange = (newLayout: BookmarksLayoutTypes) => {
+    if (pathname) {
+      updateSettings({
+        bookmarkGridLayout: newLayout,
+        viewLayouts: { ...settings.viewLayouts, [pathname]: newLayout },
       });
-      await updateShowNotes(checked);
-    });
-  };
-
-  const handleShowTagsChange = (checked: boolean) => {
-    startTransition(async () => {
-      setOptimisticDisplaySettings({
-        ...optimisticDisplaySettings,
-        showTags: checked,
-      });
-      await updateShowTags(checked);
-    });
-  };
-
-  const handleShowTitleChange = (checked: boolean) => {
-    startTransition(async () => {
-      setOptimisticDisplaySettings({
-        ...optimisticDisplaySettings,
-        showTitle: checked,
-      });
-      await updateShowTitle(checked);
-    });
-  };
-
-  const handleShowNewItemCardChange = (checked: boolean) => {
-    startTransition(async () => {
-      setOptimisticDisplaySettings({
-        ...optimisticDisplaySettings,
-        showNewItemCard: checked,
-      });
-      await updateShowNewItemCard(checked);
-    });
-  };
-
-  const handleShowListHeaderChange = (checked: boolean) => {
-    startTransition(async () => {
-      setOptimisticDisplaySettings({
-        ...optimisticDisplaySettings,
-        showListHeader: checked,
-      });
-      await updateShowListHeader(checked);
-    });
-  };
-
-  const handleImageFitChange = (fit: "cover" | "contain") => {
-    startTransition(async () => {
-      setOptimisticImageFit(fit);
-      await updateImageFit(fit);
-    });
+    } else {
+      updateSettings({ bookmarkGridLayout: newLayout });
+    }
   };
 
   return (
@@ -216,7 +114,7 @@ export default function ViewOptions() {
         <DropdownMenuLabel className="text-xs text-muted-foreground">
           {t("view_options.layout")}
         </DropdownMenuLabel>
-        {(Object.keys(iconMap) as LayoutType[]).map((key) => (
+        {(Object.keys(iconMap) as BookmarksLayoutTypes[]).map((key) => (
           <DropdownMenuItem
             key={key}
             className="cursor-pointer"
@@ -227,7 +125,7 @@ export default function ViewOptions() {
           >
             {createElement(iconMap[key])}
             <span>{t(`layouts.${key}`)}</span>
-            {optimisticLayout === key && <Check className="ml-auto" />}
+            {layout === key && <Check className="ml-auto" />}
           </DropdownMenuItem>
         ))}
 
@@ -239,20 +137,27 @@ export default function ViewOptions() {
                 <span>{t("view_options.columns")}</span>
                 <span>
                   {isCompactGrid
-                    ? COMPACT_GRID_COLUMN_STEPS[tempCompactStepIndex] === 0
+                    ? COMPACT_GRID_COLUMN_STEPS[
+                        tempCompactStepIndex ?? compactStepIdx
+                      ] === 0
                       ? t("view_options.unlimited")
-                      : COMPACT_GRID_COLUMN_STEPS[tempCompactStepIndex]
-                    : tempColumns}
+                      : COMPACT_GRID_COLUMN_STEPS[
+                          tempCompactStepIndex ?? compactStepIdx
+                        ]
+                    : (tempColumns ?? gridColumns)}
                 </span>
               </div>
               {isCompactGrid ? (
                 <>
                   <Slider
-                    value={[tempCompactStepIndex]}
+                    value={[tempCompactStepIndex ?? compactStepIdx]}
                     onValueChange={([value]) => setTempCompactStepIndex(value)}
-                    onValueCommit={([value]) =>
-                      updateCompactGridColumns(COMPACT_GRID_COLUMN_STEPS[value])
-                    }
+                    onValueCommit={([value]) => {
+                      setTempCompactStepIndex(null);
+                      updateSettings({
+                        compactGridColumns: COMPACT_GRID_COLUMN_STEPS[value],
+                      });
+                    }}
                     min={0}
                     max={COMPACT_GRID_COLUMN_STEPS.length - 1}
                     step={1}
@@ -262,16 +167,19 @@ export default function ViewOptions() {
                     <span>{t("view_options.icon_size")}</span>
                     <span>
                       {t(
-                        `view_options.icon_sizes.${COMPACT_GRID_ICON_SIZES[tempIconSizeIndex]}`,
+                        `view_options.icon_sizes.${COMPACT_GRID_ICON_SIZES[tempIconSizeIndex ?? iconSizeIdx]}`,
                       )}
                     </span>
                   </div>
                   <Slider
-                    value={[tempIconSizeIndex]}
+                    value={[tempIconSizeIndex ?? iconSizeIdx]}
                     onValueChange={([value]) => setTempIconSizeIndex(value)}
-                    onValueCommit={([value]) =>
-                      updateCompactGridIconSize(COMPACT_GRID_ICON_SIZES[value])
-                    }
+                    onValueCommit={([value]) => {
+                      setTempIconSizeIndex(null);
+                      updateSettings({
+                        compactGridIconSize: COMPACT_GRID_ICON_SIZES[value],
+                      });
+                    }}
                     min={0}
                     max={COMPACT_GRID_ICON_SIZES.length - 1}
                     step={1}
@@ -280,9 +188,12 @@ export default function ViewOptions() {
                 </>
               ) : (
                 <Slider
-                  value={[tempColumns]}
+                  value={[tempColumns ?? gridColumns]}
                   onValueChange={([value]) => setTempColumns(value)}
-                  onValueCommit={([value]) => updateGridColumns(value)}
+                  onValueCommit={([value]) => {
+                    setTempColumns(null);
+                    updateSettings({ gridColumns: value });
+                  }}
                   min={1}
                   max={6}
                   step={1}
@@ -307,8 +218,8 @@ export default function ViewOptions() {
           </Label>
           <Switch
             id="show-notes"
-            checked={optimisticDisplaySettings.showNotes}
-            onCheckedChange={handleShowNotesChange}
+            checked={settings.showNotes}
+            onCheckedChange={(showNotes) => updateSettings({ showNotes })}
           />
         </div>
         <div className="flex items-center justify-between px-2 py-1.5 max-sm:min-h-11">
@@ -321,8 +232,8 @@ export default function ViewOptions() {
           </Label>
           <Switch
             id="show-tags"
-            checked={optimisticDisplaySettings.showTags}
-            onCheckedChange={handleShowTagsChange}
+            checked={settings.showTags}
+            onCheckedChange={(showTags) => updateSettings({ showTags })}
           />
         </div>
         <div className="flex items-center justify-between px-2 py-1.5 max-sm:min-h-11">
@@ -335,8 +246,8 @@ export default function ViewOptions() {
           </Label>
           <Switch
             id="show-title"
-            checked={optimisticDisplaySettings.showTitle}
-            onCheckedChange={handleShowTitleChange}
+            checked={settings.showTitle}
+            onCheckedChange={(showTitle) => updateSettings({ showTitle })}
           />
         </div>
         <div className="flex items-center justify-between px-2 py-1.5 max-sm:min-h-11">
@@ -349,8 +260,10 @@ export default function ViewOptions() {
           </Label>
           <Switch
             id="show-new-item-card"
-            checked={optimisticDisplaySettings.showNewItemCard}
-            onCheckedChange={handleShowNewItemCardChange}
+            checked={settings.showNewItemCard}
+            onCheckedChange={(showNewItemCard) =>
+              updateSettings({ showNewItemCard })
+            }
           />
         </div>
         <div className="flex items-center justify-between px-2 py-1.5 max-sm:min-h-11">
@@ -363,8 +276,10 @@ export default function ViewOptions() {
           </Label>
           <Switch
             id="show-list-header"
-            checked={optimisticDisplaySettings.showListHeader}
-            onCheckedChange={handleShowListHeaderChange}
+            checked={settings.showListHeader}
+            onCheckedChange={(showListHeader) =>
+              updateSettings({ showListHeader })
+            }
           />
         </div>
 
@@ -376,23 +291,23 @@ export default function ViewOptions() {
           className="cursor-pointer"
           onSelect={(e) => {
             e.preventDefault();
-            handleImageFitChange("cover");
+            updateSettings({ imageFit: "cover" });
           }}
         >
           <Image />
           <span>{t("view_options.image_fit_cover")}</span>
-          {optimisticImageFit === "cover" && <Check className="ml-auto" />}
+          {imageFit === "cover" && <Check className="ml-auto" />}
         </DropdownMenuItem>
         <DropdownMenuItem
           className="cursor-pointer"
           onSelect={(e) => {
             e.preventDefault();
-            handleImageFitChange("contain");
+            updateSettings({ imageFit: "contain" });
           }}
         >
           <Image />
           <span>{t("view_options.image_fit_contain")}</span>
-          {optimisticImageFit === "contain" && <Check className="ml-auto" />}
+          {imageFit === "contain" && <Check className="ml-auto" />}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
