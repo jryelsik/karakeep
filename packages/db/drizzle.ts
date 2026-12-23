@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 
 import serverConfig from "@karakeep/shared/config";
 
+import { userCustomOrders } from "./customOrdersSchema";
 import dbConfig from "./drizzle.config";
 import { instrumentDatabase } from "./instrumentation";
 import * as schema from "./schema";
@@ -43,12 +44,14 @@ function openDb() {
 const globalForDb = globalThis as { __karakeepSqlite?: Database.Database };
 const sqlite = (globalForDb.__karakeepSqlite ??= openDb());
 
-export const db: DB = drizzle(sqlite, { schema });
+const fullSchema = { ...schema, userCustomOrders };
+
+export const db: DB = drizzle(sqlite, { schema: fullSchema });
 export type { DB };
 
 export function getInMemoryDB(runMigrations: boolean) {
   const mem = new Database(":memory:");
-  const db = drizzle(mem, { schema, logger: false });
+  const db = drizzle(mem, { schema: fullSchema, logger: false });
   if (runMigrations) {
     migrate(db, { migrationsFolder: path.resolve(__dirname, "./drizzle") });
     mem.exec(ENSURE_CUSTOM_ORDERS_TABLE_SQL);

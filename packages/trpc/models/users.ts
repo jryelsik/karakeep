@@ -15,9 +15,9 @@ import {
   highlights,
   subscriptions,
   tagsOnBookmarks,
-  userCustomOrders,
   users,
 } from "@karakeep/db/schema";
+import { userCustomOrders } from "@karakeep/db/customOrdersSchema";
 import {
   deleteAsset,
   deleteUserAssets,

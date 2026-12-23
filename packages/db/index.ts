@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { ExtractTablesWithRelations } from "drizzle-orm";
 import { SQLiteTransaction } from "drizzle-orm/sqlite-core";
 
-import * as schema from "./schema";
+import type { FullSchema } from "./types";
 
 export { db } from "./drizzle";
 export type { DB } from "./types";
@@ -24,6 +24,6 @@ export type { DbDialect } from "./helpers";
 export type KarakeepDBTransaction = SQLiteTransaction<
   "sync",
   Database.RunResult,
-  typeof schema,
-  ExtractTablesWithRelations<typeof schema>
+  FullSchema,
+  ExtractTablesWithRelations<FullSchema>
 >;
