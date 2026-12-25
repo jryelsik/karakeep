@@ -1,7 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { McpServer } from "@modelcontextprotocol/server";
 import type {
+  CallToolResult,
   Icon,
+  InputRequiredResult,
   StandardSchemaWithJSON,
   ToolAnnotations,
   ToolCallback,
@@ -27,9 +29,23 @@ export const karakeepClient = new Proxy({} as KarakeepClient, {
   },
 });
 
-type ToolRegistration = (server: McpServer) => void;
+type ToolResult = CallToolResult | InputRequiredResult;
+
+// Wraps the tool calls of a server, e.g. to log them.
+type ToolCallWrapper = (
+  toolName: string,
+  callTool: () => Promise<ToolResult>,
+) => Promise<ToolResult>;
+
+type ToolRegistration = (server: McpServer, wrapCall: ToolCallWrapper) => void;
 
 const toolRegistrations: ToolRegistration[] = [];
+
+// The Claude and OpenAI directories require every tool to set these hints.
+type RequiredToolAnnotations = ToolAnnotations &
+  Required<
+    Pick<ToolAnnotations, "readOnlyHint" | "destructiveHint" | "openWorldHint">
+  >;
 
 export function registerTool<
   OutputArgs extends StandardSchemaWithJSON,
@@ -37,24 +53,38 @@ export function registerTool<
 >(
   name: string,
   config: {
-    title?: string;
+    title: string;
     description?: string;
     inputSchema?: InputArgs;
     outputSchema?: OutputArgs;
-    annotations?: ToolAnnotations;
+    annotations: RequiredToolAnnotations;
     icons?: Icon[];
     _meta?: Record<string, unknown>;
   },
   callback: ToolCallback<InputArgs>,
 ) {
-  toolRegistrations.push((server) => {
+  // The arguments depend on whether the tool has an input schema, and are only
+  // passed through here.
+  const callTool = callback as (
+    ...args: unknown[]
+  ) => ToolResult | Promise<ToolResult>;
+  toolRegistrations.push((server, wrapCall) => {
+    const wrapped = (...args: unknown[]) =>
+      wrapCall(name, async () => callTool(...args));
     // Keeps the client that createMcpServer registers the tool with.
-    server.registerTool(name, config, AsyncLocalStorage.bind(callback));
+    server.registerTool(
+      name,
+      config,
+      AsyncLocalStorage.bind(wrapped) as ToolCallback<InputArgs>,
+    );
   });
 }
 
 // The tools of the server call Karakeep with the given client.
-export function createMcpServer(client: KarakeepClient) {
+export function createMcpServer(
+  client: KarakeepClient,
+  wrapCall: ToolCallWrapper = (_, callTool) => callTool(),
+) {
   const server = new McpServer({
     name: "Karakeep",
     version: packageJson.version,
@@ -62,7 +92,7 @@ export function createMcpServer(client: KarakeepClient) {
 
   currentClient.run(client, () => {
     for (const register of toolRegistrations) {
-      register(server);
+      register(server, wrapCall);
     }
   });
 
