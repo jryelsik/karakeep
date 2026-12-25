@@ -16,6 +16,9 @@ const optionalStringBool = () =>
     .transform((s) => s === "true")
     .optional();
 
+const DEFAULT_TEXT_MODEL = "gpt-6-luna";
+const DEFAULT_IMAGE_MODEL = "gpt-6-luna";
+
 const allEnv = z.object({
   PORT: z.coerce.number().default(3000),
   WORKERS_HOST: z.string().default("127.0.0.1"),
@@ -87,8 +90,8 @@ const allEnv = z.object({
   SEMANTIC_SEARCH_ENABLED: stringBool("true"),
   INFERENCE_JOB_TIMEOUT_SEC: z.coerce.number().default(30),
   INFERENCE_FETCH_TIMEOUT_SEC: z.coerce.number().default(300),
-  INFERENCE_TEXT_MODEL: z.string().default("gpt-6-luna"),
-  INFERENCE_IMAGE_MODEL: z.string().default("gpt-4o-mini"),
+  INFERENCE_TEXT_MODEL: z.string().default(DEFAULT_TEXT_MODEL),
+  INFERENCE_IMAGE_MODEL: z.string().default(DEFAULT_IMAGE_MODEL),
   EMBEDDING_ENABLE_AUTO_INDEXING: optionalStringBool(),
   EMBEDDING_OPENAI_API_KEY: z.string().optional(),
   EMBEDDING_OPENAI_BASE_URL: z.string().url().optional(),
@@ -464,8 +467,19 @@ const serverConfigSchema = allEnv.transform((val, ctx) => {
       openAIProxyUrl: val.OPENAI_PROXY_URL,
       openAITimeoutSec: val.OPENAI_TIMEOUT_SEC,
       openAIServiceTier: val.OPENAI_SERVICE_TIER,
-      openAIReasoningEffort: val.OPENAI_REASONING_EFFORT,
-      openAIImageReasoningEffort: val.OPENAI_IMAGE_REASONING_EFFORT,
+      // Default to low effort only for our default models on OpenAI itself, as
+      // non-reasoning models and other providers may reject the parameter.
+      openAIReasoningEffort:
+        val.OPENAI_REASONING_EFFORT ??
+        (!val.OPENAI_BASE_URL && val.INFERENCE_TEXT_MODEL === DEFAULT_TEXT_MODEL
+          ? ("low" as const)
+          : undefined),
+      openAIImageReasoningEffort:
+        val.OPENAI_IMAGE_REASONING_EFFORT ??
+        (!val.OPENAI_BASE_URL &&
+        val.INFERENCE_IMAGE_MODEL === DEFAULT_IMAGE_MODEL
+          ? ("low" as const)
+          : undefined),
       ollamaBaseUrl: val.OLLAMA_BASE_URL,
       ollamaKeepAlive: val.OLLAMA_KEEP_ALIVE,
       chatModel: val.CHAT_MODEL ?? val.INFERENCE_TEXT_MODEL,
