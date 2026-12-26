@@ -1155,7 +1155,8 @@
                         "maxLength": 50000
                       },
                       "summary": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 50000
                       },
                       "createdAt": {
                         "type": "string",
@@ -1199,6 +1200,7 @@
                           },
                           "url": {
                             "type": "string",
+                            "maxLength": 50000,
                             "format": "uri"
                           },
                           "precrawledArchiveId": {
@@ -1224,7 +1226,8 @@
                             "maxLength": 100000
                           },
                           "sourceUrl": {
-                            "type": "string"
+                            "type": "string",
+                            "maxLength": 50000
                           }
                         },
                         "required": [
@@ -1252,10 +1255,12 @@
                             "type": "string"
                           },
                           "fileName": {
-                            "type": "string"
+                            "type": "string",
+                            "maxLength": 1000
                           },
                           "sourceUrl": {
-                            "type": "string"
+                            "type": "string",
+                            "maxLength": 50000
                           }
                         },
                         "required": [
@@ -1627,7 +1632,8 @@
                   },
                   "summary": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 50000
                   },
                   "note": {
                     "type": "string",
@@ -1644,6 +1650,7 @@
                   },
                   "url": {
                     "type": "string",
+                    "maxLength": 50000,
                     "format": "uri"
                   },
                   "favicon": {
@@ -1652,15 +1659,18 @@
                   },
                   "description": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 50000
                   },
                   "author": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 1000
                   },
                   "publisher": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 1000
                   },
                   "datePublished": {
                     "type": "string",
@@ -1679,7 +1689,8 @@
                   },
                   "assetContent": {
                     "type": "string",
-                    "nullable": true
+                    "nullable": true,
+                    "maxLength": 1000000
                   }
                 }
               }
@@ -2720,7 +2731,8 @@
                     "maxLength": 500
                   },
                   "icon": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 100
                   },
                   "type": {
                     "type": "string",
@@ -2914,7 +2926,8 @@
                     "maxLength": 500
                   },
                   "icon": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 100
                   },
                   "parentId": {
                     "type": "string",
